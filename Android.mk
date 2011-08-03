@@ -35,7 +35,7 @@ ifeq ($(BOARD_HAS_QCOM_WLAN), true)
 LOCAL_PATH:= $(call my-dir)
 include $(CLEAR_VARS)
 
-ifeq ($(BUILD_ID), GINGERBREAD)
+ifeq ($(call is-android-codename,GINGERBREAD),true)
 # BlueZ Includes
 BLUEZ_ROOT := $(LOCAL_PATH)/../../../../external/bluetooth/bluez/lib/bluetooth
 else
@@ -59,7 +59,7 @@ LOCAL_C_INCLUDES += $(LOCAL_PATH)/btces
 LOCAL_C_INCLUDES += $(BLUEZ_ROOT)
 LOCAL_C_INCLUDES += $(call include-path-for, dbus)
 
-ifeq ($(BUILD_ID), GINGERBREAD)
+ifeq ($(call is-android-codename,GINGERBREAD),true)
 LOCAL_SHARED_LIBRARIES := \
 	libdbus     \
 	libbluetooth \
