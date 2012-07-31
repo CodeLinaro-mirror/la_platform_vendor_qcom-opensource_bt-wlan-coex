@@ -460,7 +460,7 @@ static BTCES_STATUS btces_pfal_init_control_block
   g_btces_pfal_data.read_ca_from_bluez = FALSE;
   g_btces_pfal_data.turn_off_ca_if_wlan = FALSE;
   g_btces_pfal_data.worker_thread_info.close_worker_thread = FALSE;
-  g_btces_pfal_data.worker_thread_info.thread_handle = NULL;
+  g_btces_pfal_data.worker_thread_info.thread_handle = 0;
   g_btces_pfal_data.worker_thread_info.dbus_fd = -1;
   g_btces_pfal_data.worker_thread_info.hci_fd = -1;
   g_btces_pfal_data.worker_thread_info.hci_lib_dd = -1;
