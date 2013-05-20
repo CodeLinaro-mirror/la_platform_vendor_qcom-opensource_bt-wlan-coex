@@ -87,6 +87,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <sys/ioctl.h>
 
 /* BlueZ related includes */
 #include "bluetooth.h"
@@ -100,6 +101,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "btces_pfal.h"
 #include "bt_coex_shim.h"
 #include "btces_svc.h"
+#include "btces.h"
 
 /*----------------------------------------------------------------------------
  * Preprocessor Definitions and Constants
@@ -1789,7 +1791,10 @@ static BTCES_STATUS btces_pfal_hci_process_socket_event
   void
 )
 {
-  int read_len = 0;
+  int read_len = 0 ;
+  int ret = 0;
+  int hciId = -1;
+  struct hci_dev_info devinfo;
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
   /* Read from the HCI socket */
@@ -1799,8 +1804,24 @@ static BTCES_STATUS btces_pfal_hci_process_socket_event
 
   if(0 >= read_len)
   {
-    BTCES_MSG_ERROR("btces_pfal_hci_process_socket_event(): err reading from socket" BTCES_EOL);
-    return BTCES_FAIL;
+         BTCES_MSG_ERROR("btces_pfal_hci_process_socket_event(): err reading from socket" BTCES_EOL);
+         if( errno == EPIPE) //Broken Pipe with the HCI Socket
+         {
+                /* Probably we lost the BT HCI socket, Need to check the HCI Status */
+
+                memset(&devinfo, 0, sizeof(devinfo));
+                hciId = btces_pfal_get_dev_id_from_path(&g_btces_pfal_data.worker_thread_info.default_adapter[0]);
+                sprintf(devinfo.name,"%s%d%c", BTCES_HCI_STR, hciId,'\0');
+                BTCES_MSG_ERROR("HCI INTERFACE STRING %s" BTCES_EOL, devinfo.name);
+                ret = ioctl(g_btces_pfal_data.worker_thread_info.hci_fd, HCIGETDEVINFO, (void *) &devinfo);
+                if (ret < 0)
+                {
+                       BTCES_MSG_ERROR(" HCI Seems down, lets send down the BT OFF Event" BTCES_EOL);
+                       return (BTCES_STATUS)EPIPE;
+                }
+
+         }
+         return BTCES_FAIL;
   }
 
   /* If there is at least one byte, we can identify a cmd or event to process */
@@ -2875,6 +2896,11 @@ void *btces_pfal_worker_thread
                      NULL,
                      NULL );
 
+    if (ret_val)
+    {
+      BTCES_MSG_MEDIUM("worker_thread(): ret_val: %d; errno: %d" BTCES_EOL,
+                       ret_val, errno);
+    }
     /* For now we do not care about the signals */
     if((-1 == ret_val) && (EINTR == errno))
     {
@@ -2906,7 +2932,11 @@ void *btces_pfal_worker_thread
                  &read_set)))
     {
       BTCES_MSG_MEDIUM("worker_thread(): processing HCI event from select" BTCES_EOL);
-      (void) btces_pfal_hci_process_socket_event();
+      if ((BTCES_STATUS)EPIPE ==  btces_pfal_hci_process_socket_event())
+      {
+             BTCES_MSG_ERROR("worker_thread(): error returned from select **" BTCES_EOL);
+             goto worker_thread_exit;
+      }
     }
 
     /* Process the watch event */
